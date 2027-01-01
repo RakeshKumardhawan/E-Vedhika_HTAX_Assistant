@@ -8,10 +8,10 @@ export interface ExtensionFileEntry {
   functionsChanged?: string[];
 }
 
-export const EXTENSION_VERSION = '1.16.58';
+export const EXTENSION_VERSION = '1.16.59';
 export const GITHUB_RELEASE_ASSET_NAME = 'E-Vedhika_HTAX_Assistant.zip';
 export const DEFAULT_GITHUB_OWNER = 'RakeshKumardhawan';
-export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant';
+export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant.';
 
 export function sanitizeGitHubSlug(value: string): string {
   return value.trim().replace(/[^a-zA-Z0-9._-]/g, '');
@@ -38,7 +38,7 @@ export function buildVersionJson(owner: string, repo: string): string {
   return JSON.stringify(
     {
       version: EXTENSION_VERSION,
-      notes: 'Added GitHub Releases update notifier, EV app icon, BC number capture, and clean bfcache ports.',
+      notes: 'True background execution (unthrottled EV_WAIT timer, background Continuous Auto-Save, focus-safe Tab walk) and automatic Amount Rs fill from Grand Total on Full Payment.',
       releaseUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest`,
       zipUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest/download/${GITHUB_RELEASE_ASSET_NAME}`,
     },
@@ -121,14 +121,13 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     kind: 'js',
     patched: true,
     summary:
-      'Added GitHub Releases update banner & Check Update button on Home, fixed entryIdx+12 bug, blocked frameset/duplicate iframe mounts, removed Side Panel hooks, added background-tab Receipt Book Entry repair, and enabled direct Recheck -> Approval -> Remittance.',
+      'True background execution (unthrottled EV_WAIT timer, background Continuous Auto-Save, focus-safe Tab walk), auto-fills blank Amount Rs from portal Grand Total on Full Payment, GitHub update banner, background-tab Recheck repair, and direct Recheck -> Approval -> Remittance.',
     functionsChanged: [
-      'Top-level page & frameset guard',
+      'wait() via EV_WAIT & inBg() focus-safe Tab walk',
+      'ensureFullPaymentAmount() & readPortalGrandTotal()',
+      'boostBackgroundTab() & startBgKeepAlive() Continuous Auto-Save',
       'checkGitHubUpdate() & #evUpdateBanner',
-      'recheckPanel Auto-Enter Missing toggle & repairEligibility()',
       'processRecheck(), startBgRepair() & resumeRecheckFromBgRepair()',
-      'readyForApproval(), advanceRecheck(), finishAndAdvance()',
-      'init() background repair handling & Approval -> Remittance auto-handoff',
     ],
   },
   {
@@ -228,7 +227,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: '/assets/aistudio/management_b278a0ea.html',
     kind: 'html',
     patched: true,
-    summary: 'Updated visible header version badge to v1.16.58.',
+    summary: 'Updated visible header version badge to v1.16.59.',
     functionsChanged: ['Header version label'],
   },
   {
@@ -317,7 +316,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: null,
     kind: 'json',
     patched: true,
-    summary: 'Metadata manifest for v1.16.58 GitHub Release downloads.',
+    summary: 'Metadata manifest for v1.16.59 GitHub Release downloads.',
     functionsChanged: ['Generated release metadata'],
   },
   {
@@ -487,8 +486,10 @@ export function applyPatch(cleanName: string, rawText: string): string {
       `        if(recheckMode&&state.recheck?.running&&!preparing&&!submitted&&String(page||'').toLowerCase()===ENTRY.toLowerCase()){
           processRecheck().catch(()=>{});`,
       `        if(recheckMode&&state.recheck?.running&&!state.recheck?.repairing&&!recheckBusy&&!recheckNavigating&&!preparing&&!submitted&&String(page||'').toLowerCase()===ENTRY.toLowerCase()){
-          processRecheck().catch(()=>{});`,
-      'assistant.js startBgKeepAlive recheckBusy'
+          processRecheck().catch(()=>{});
+        }else if(!manualMode&&autoSaveMode&&!preparing&&!submitted&&!state.pendingSave&&same()&&current()&&!current().done&&!current().held&&evAutoFailKey!==(current().asmt+'|'+current().receipt)){
+          prepare().catch(()=>{});`,
+      'assistant.js startBgKeepAlive recheckBusy & background autoSaveMode'
     );
 
     out = replaceOnce(
@@ -514,7 +515,7 @@ export function applyPatch(cleanName: string, rawText: string): string {
 
   boostBackgroundTab();
   startBgKeepAlive();`,
-      `  let evAsstPort=null, evAsstLock=false, evAsstLockRelease=null;
+      `  let evAsstPort=null, evAsstLock=false, evAsstLockRelease=null, evAutoFailKey='';
   function boostBackgroundTab(){
     if(!evAsstLock&&navigator.locks?.request){
       evAsstLock=true;
@@ -526,7 +527,7 @@ export function applyPatch(cleanName: string, rawText: string): string {
         evAsstPort.onMessage.addListener(m=>{
           if(m?.type!=='TICK'||!restored||staleContext)return;
           if(recheckMode&&state.recheck?.running&&!state.recheck?.repairing&&!recheckBusy&&!recheckNavigating&&!preparing&&!submitted)processRecheck().catch(()=>{});
-          else if(!manualMode&&batchRunning()&&!preparing&&!submitted&&!state.pendingSave&&same())prepare().catch(()=>{});
+          else if(!manualMode&&(batchRunning()||(autoSaveMode&&current()&&!current().done&&!current().held&&evAutoFailKey!==(current().asmt+'|'+current().receipt)))&&!preparing&&!submitted&&!state.pendingSave&&same())prepare().catch(()=>{});
         });
         evAsstPort.onDisconnect.addListener(()=>{void chrome.runtime.lastError;evAsstPort=null;});
       }catch{evAsstPort=null;}
@@ -543,6 +544,149 @@ export function applyPatch(cleanName: string, rawText: string): string {
   boostBackgroundTab();
   startBgKeepAlive();`,
       'assistant.js boostBackgroundTab & bfcache pagehide teardown'
+    );
+
+    out = replaceOnce(
+      out,
+      `  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));`,
+      `  const inBg=()=>document.visibilityState==='hidden'||!document.hasFocus();
+  const wait=ms=>new Promise(resolve=>{
+    if(!inBg()||ms<=0){setTimeout(resolve,ms);return;}
+    let done=false;
+    const finish=()=>{if(!done){done=true;resolve();}};
+    const fallback=setTimeout(finish,Math.max(ms+1200,1500));
+    try{
+      chrome.runtime.sendMessage({type:'EV_WAIT',ms}).then(()=>{clearTimeout(fallback);finish();}).catch(()=>{clearTimeout(fallback);finish();});
+    }catch{clearTimeout(fallback);setTimeout(finish,ms);}
+  });`,
+      'assistant.js unthrottled background EV_WAIT timer'
+    );
+
+    out = replaceOnce(
+      out,
+      `  async function tabTo(from,expected,name,automatic){
+    if(document.activeElement!==from)from.focus();
+    const next=nextTabFrom(from);
+    if(next!==expected)throw new Error('Next Tab did not lead to '+name+'. Review the portal layout manually.');
+    next.focus();await wait(focusDelay(automatic));
+    if(document.activeElement!==next)throw new Error('Portal changed focus before '+name+'.');
+  }
+  const positiveAmount=amount=>{const n=Number(amount.value.trim().replace(/,/g,''));return !!amount.value.trim()&&Number.isFinite(n)&&n>0;};
+  async function walkEighteenTabs(dateField,save,amount,automatic){
+    dateField.focus();
+    if(document.activeElement!==dateField)throw new Error('Date of Collection could not receive focus.');
+    for(let step=1;step<=18;step++){
+      if(!same()||portalPending())throw new Error('Portal page changed during Tab sequence.');
+      const next=nextTabFrom(document.activeElement);
+      next.focus();await wait(focusDelay(automatic));
+      if(document.activeElement!==next)throw new Error('Portal changed focus at Tab step '+step+'.');
+      if(next===save){
+        save.scrollIntoView({block:'nearest'});
+        if(step!==18)throw new Error('Save reached after '+step+' Tabs, not 18. Review and submit manually.');
+        if(!positiveAmount(amount)){amount.focus();throw new Error('Portal amount is blank or invalid. Enter the actual payment manually.');}
+        return;
+      }
+    }
+    throw new Error('After 18 Tabs, focus did not reach Save. Review and submit manually.');
+  }`,
+      `  async function tabTo(from,expected,name,automatic){
+    if(document.activeElement!==from)from.focus();
+    const next=nextTabFrom(from);
+    if(next!==expected)throw new Error('Next Tab did not lead to '+name+'. Review the portal layout manually.');
+    next.focus();
+    if(inBg()){try{from.dispatchEvent(new FocusEvent('blur',{bubbles:false}));next.dispatchEvent(new FocusEvent('focus',{bubbles:false}));}catch{}}
+    await wait(focusDelay(automatic));
+    if(!inBg()&&document.activeElement!==next)throw new Error('Portal changed focus before '+name+'.');
+  }
+  const positiveAmount=amount=>{const n=Number(amount.value.trim().replace(/,/g,''));return !!amount.value.trim()&&Number.isFinite(n)&&n>0;};
+  function isFullPaymentSelected(){
+    const radios=[...document.querySelectorAll('input[type="radio"]')].filter(visible);
+    const checked=radios.filter(r=>r.checked);
+    for(const r of checked){
+      const labelText=String((r.closest('label')?.textContent||'')+' '+(r.nextSibling?.textContent||'')+' '+(r.parentElement?.textContent||'')).replace(/\\s+/g,' ');
+      if(/full\\s*payment/i.test(labelText)||/full/i.test(String(r.value||'')))return true;
+    }
+    return false;
+  }
+  function readPortalGrandTotal(){
+    const field=locate(/^grand\\s*total\\s*[:*]*$/i,e=>e instanceof HTMLInputElement&&visible(e),/grandtotal|gtotal/)
+      ||locate(/^total\\s*[:*]*$/i,e=>e instanceof HTMLInputElement&&visible(e),/^total$/);
+    if(!field)return '';
+    const raw=String(field.value||'').trim().replace(/,/g,'');
+    const n=Number(raw);
+    return raw&&Number.isFinite(n)&&n>0?String(field.value).trim():'';
+  }
+  async function ensureFullPaymentAmount(amount,dateField){
+    if(positiveAmount(amount))return true;
+    try{
+      dateField.dispatchEvent(new Event('change',{bubbles:true}));
+      dateField.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
+    }catch{}
+    const fullRadio=[...document.querySelectorAll('input[type="radio"]')].find(r=>{
+      if(!visible(r))return false;
+      const t=String((r.closest('label')?.textContent||'')+' '+(r.nextSibling?.textContent||'')+' '+(r.parentElement?.textContent||'')).replace(/\\s+/g,' ');
+      return /full\\s*payment/i.test(t)||/full/i.test(String(r.value||''));
+    });
+    if(fullRadio&&fullRadio.checked){
+      try{
+        fullRadio.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+        fullRadio.dispatchEvent(new Event('change',{bubbles:true}));
+        fullRadio.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
+      }catch{}
+    }
+    await wait(140);
+    if(positiveAmount(amount))return true;
+    if(isFullPaymentSelected()&&!amount.readOnly&&!amount.disabled){
+      const grand=readPortalGrandTotal();
+      if(grand){
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(amount,grand);
+        signal(amount);
+        try{amount.dispatchEvent(new FocusEvent('blur',{bubbles:false}));}catch{}
+        await wait(80);
+      }
+    }
+    return positiveAmount(amount);
+  }
+  async function walkEighteenTabs(dateField,save,amount,automatic){
+    const stops=tabStops();
+    let cur=dateField;
+    cur.focus();
+    if(!inBg()&&document.activeElement!==dateField)throw new Error('Date of Collection could not receive focus.');
+    for(let step=1;step<=18;step++){
+      if(!same()||portalPending())throw new Error('Portal page changed during Tab sequence.');
+      const next=inBg()?(()=>{const i=stops.indexOf(cur);if(i<0||i+1>=stops.length)throw new Error('Portal Tab order could not be followed.');return stops[i+1];})():nextTabFrom(document.activeElement);
+      next.focus();
+      if(inBg()){try{cur.dispatchEvent(new FocusEvent('blur',{bubbles:false}));next.dispatchEvent(new FocusEvent('focus',{bubbles:false}));}catch{}}
+      cur=next;
+      await wait(focusDelay(automatic));
+      if(!inBg()&&document.activeElement!==next)throw new Error('Portal changed focus at Tab step '+step+'.');
+      if(next===save){
+        save.scrollIntoView({block:'nearest'});
+        if(step!==18)throw new Error('Save reached after '+step+' Tabs, not 18. Review and submit manually.');
+        if(!(await ensureFullPaymentAmount(amount,dateField))){amount.focus();throw new Error('Portal amount is blank or invalid. Enter the actual payment manually.');}
+        return;
+      }
+    }
+    throw new Error('After 18 Tabs, focus did not reach Save. Review and submit manually.');
+  }`,
+      'assistant.js background-safe Tab walk and Grand Total Amount Rs auto-fill'
+    );
+
+    out = replaceOnce(
+      out,
+      `      if(!same()||portalPending()||!positiveAmount(amount)||receipt.value.trim()!==r.receipt||dateField.value.trim()!==display||!bookMatches(bookField,book)||!findCurrentDue().option.selected||amount.value.trim()!==displayedAmount||document.activeElement!==save||saveControl()!==save)throw new Error('Entry details or focus changed. Review before submission.');`,
+      `      if(!same()||portalPending()||!positiveAmount(amount)||receipt.value.trim()!==r.receipt||dateField.value.trim()!==display||!bookMatches(bookField,book)||!findCurrentDue().option.selected||amount.value.trim()!==displayedAmount||(!inBg()&&document.activeElement!==save)||saveControl()!==save)throw new Error('Entry details or focus changed. Review before submission.');`,
+      'assistant.js allow background prepare without activeElement abort'
+    );
+
+    out = replaceOnce(
+      out,
+      `      prepared={asmt:r.asmt,receiptNo:r.receipt,receipt,dateField,display,book,bookField,collectorText,col,amount,displayedAmount,save,settings:{collector,book,date}};
+      showReview(prepared);successPrepared=true;`,
+      `      evAutoFailKey='';
+      prepared={asmt:r.asmt,receiptNo:r.receipt,receipt,dateField,display,book,bookField,collectorText,col,amount,displayedAmount,save,settings:{collector,book,date}};
+      showReview(prepared);successPrepared=true;`,
+      'assistant.js clear evAutoFailKey on successful prepare'
     );
 
     out = replaceOnce(
@@ -762,6 +906,7 @@ export function applyPatch(cleanName: string, rawText: string): string {
     if(successPrepared&&((automatic&&batchRunning())||(!automatic&&autoSaveMode&&!manualMode&&!staleContext)))await saveAndNext(automatic);`,
       `    }catch(e){
       if(automatic)pauseBatch();
+      if(current())evAutoFailKey=current().asmt+'|'+current().receipt;
       const errMsg=e.message+(submitted?' Review portal result before any retry.':' Review all fields; no Save click was sent.');
       msg(errMsg,true);
       if(bgRepairActive()&&!submitted&&state.recheck){
@@ -1360,6 +1505,22 @@ configureToolbar();`,
 
     out = replaceOnce(
       out,
+      `  if(message?.type==='EV_BG_PING'&&portalSender(sender)){
+    respond({ok:true,ts:Date.now()});return true;
+  }`,
+      `  if(message?.type==='EV_BG_PING'&&portalSender(sender)){
+    respond({ok:true,ts:Date.now()});return true;
+  }
+  if(message?.type==='EV_WAIT'&&portalSender(sender)){
+    const delay=Math.min(5000,Math.max(10,Number(message.ms)||40));
+    setTimeout(()=>{try{respond({ok:true});}catch{}},delay);
+    return true;
+  }`,
+      'background.js EV_WAIT unthrottled background timer'
+    );
+
+    out = replaceOnce(
+      out,
       `  for (const [tabId, port] of activeAutoPorts.entries()) {
     try {
       port.postMessage({ type: 'TICK', ts: Date.now() });
@@ -1375,7 +1536,7 @@ configureToolbar();`,
       activeAutoPorts.delete(tabId);
     }
   }
-}, 750);
+}, 450);
 chrome.tabs.onRemoved?.addListener(tabId=>{
   chrome.storage.local.get('evBgRepairJob').then(d=>{
     const job=d.evBgRepairJob;
@@ -1387,10 +1548,10 @@ chrome.tabs.onRemoved?.addListener(tabId=>{
     }
   }).catch(()=>{});
 });`,
-      'background.js tabs.onRemoved cleanup'
+      'background.js faster 450ms TICK broadcast & tabs.onRemoved cleanup'
     );
   } else if (cleanName === 'manifest.json') {
-    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.58",`, 'manifest.json version');
+    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.59",`, 'manifest.json version');
     out = replaceOnce(
       out,
       `  "permissions": [
@@ -1777,7 +1938,7 @@ function describe(data){
     out = replaceOnce(
       out,
       `<span class="version">v1.16.7</span>`,
-      `<span class="version">v1.16.58</span>`,
+      `<span class="version">v1.16.59</span>`,
       'management.html version'
     );
   }

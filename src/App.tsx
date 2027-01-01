@@ -63,7 +63,10 @@ export default function App() {
   const [ghRepo, setGhRepo] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(GH_STORAGE_KEY) || '{}');
-      return typeof saved.repo === 'string' && saved.repo.trim() && saved.repo !== 'e-vedhika-htax-assistant'
+      return typeof saved.repo === 'string' &&
+        saved.repo.trim() &&
+        saved.repo !== 'e-vedhika-htax-assistant' &&
+        saved.repo !== 'E-Vedhika_HTAX_Assistant'
         ? saved.repo
         : DEFAULT_GITHUB_REPO;
     } catch {
