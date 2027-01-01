@@ -8,7 +8,7 @@ export interface ExtensionFileEntry {
   functionsChanged?: string[];
 }
 
-export const EXTENSION_VERSION = '1.16.61';
+export const EXTENSION_VERSION = '1.16.62';
 export const GITHUB_RELEASE_ASSET_NAME = 'E-Vedhika_HTAX_Assistant.zip';
 export const DEFAULT_GITHUB_OWNER = 'RakeshKumardhawan';
 export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant.';
@@ -38,7 +38,7 @@ export function buildVersionJson(owner: string, repo: string): string {
   return JSON.stringify(
     {
       version: EXTENSION_VERSION,
-      notes: 'Better already-entered detection (Current Remitted / advonly next-year due with underscores or multi-select layouts), auto-skip on due-option errors without halting the queue, exact already-entered count + reason-wise summary card, Copy Summary button, and detailed CSV summary export.',
+      notes: 'Auto-starts Recheck after Tax Entry completes even when some assessments were already entered or held (Remaining: 0), keeps skipped counts and exact reasons visible on the Recheck panel, and makes Recorded -> Next launch Recheck on completed plans.',
       releaseUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest`,
       zipUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest/download/${GITHUB_RELEASE_ASSET_NAME}`,
     },
@@ -154,7 +154,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     kind: 'json',
     patched: true,
     summary:
-      'Added host_permissions for api.github.com / raw.githubusercontent.com, removed sidePanel, bumped version to 1.16.61, and deduplicated content_scripts[2].',
+      'Added host_permissions for api.github.com / raw.githubusercontent.com, removed sidePanel, bumped version to 1.16.62, and deduplicated content_scripts[2].',
     functionsChanged: ['version', 'host_permissions', 'permissions', 'side_panel removed', 'content_scripts[2].js'],
   },
   {
@@ -229,7 +229,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: '/assets/aistudio/management_b278a0ea.html',
     kind: 'html',
     patched: true,
-    summary: 'Updated visible header version badge to v1.16.61.',
+    summary: 'Updated visible header version badge to v1.16.62.',
     functionsChanged: ['Header version label'],
   },
   {
@@ -326,7 +326,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: null,
     kind: 'json',
     patched: true,
-    summary: 'Metadata manifest for v1.16.61 GitHub Release downloads.',
+    summary: 'Metadata manifest for v1.16.62 GitHub Release downloads.',
     functionsChanged: ['Generated release metadata'],
   },
   {
@@ -396,6 +396,7 @@ export function applyPatch(cleanName: string, rawText: string): string {
       `  <div id="recheckPanel" class="screen">
   <label>Recheck source<select id="recheckSource"><option value="plan">Entry plan</option><option value="register">Imported register</option></select></label>`,
       `  <div id="recheckPanel" class="screen">
+  <div id="recheckSkipSummary" class="ev-summary-box hide" role="status"><div class="ev-summary-head"><span id="recheckSkipTitle">Skipped / Already Entered Summary</span><span id="recheckSkipCount" class="ev-summary-count">0 skipped</span></div><div id="recheckSkipStats" class="ev-summary-stats"></div><div id="recheckSkipReasons" class="ev-summary-reasons hide"></div><div id="recheckSkipList" class="ev-summary-list hide"></div></div>
   <div id="autoRepairBar" class="auto-save-bar">
     <div><strong>Auto-Enter Missing Entries</strong><small id="autoRepairHint">Opens background tab, saves missing entry &amp; resumes</small></div>
     <button id="autoRepairToggle" type="button" class="switch-btn on">ON</button>
@@ -861,7 +862,10 @@ export function applyPatch(cleanName: string, rawText: string): string {
         return result?.advance===true&&result.asmt===r.asmt&&result.receipt===r.receipt&&result.status!=='Saved during repair';
       });
   }`,
-      `  function readyForApproval(run){
+      `  function completedPlan(){
+    return !state.pendingSave&&state.rows.length>0&&state.rows.every(r=>(r.done||r.held)&&r.asmt&&(r.receipt||r.held));
+  }
+  function readyForApproval(run){
     const rows=run?.source==='register'?(run.rows||[]):state.rows;
     if(!run||!rows.length||!run.finished||run.stopped||run.repairing||state.pendingSave)return false;
     if(run.results.length!==rows.length)return false;
@@ -873,7 +877,39 @@ export function applyPatch(cleanName: string, rawText: string): string {
     if(run.source==='plan')return true;
     return run.results.some(x=>/pending/i.test(x?.status||''));
   }`,
-      'assistant.js readyForApproval()'
+      'assistant.js completedPlan() and readyForApproval()'
+    );
+
+    out = replaceOnce(
+      out,
+      `  async function startCompletedPlanCheck(){
+    if(!recordedPlan()||manualMode||staleContext||HTAXTools.unfinished(state)||state.recheck?.repairing)return;
+    pauseBatch();sessionStorage.removeItem(AUTO);
+    $('recheckSource').value='plan';
+    await startRecheck('plan');
+  }`,
+      `  async function startCompletedPlanCheck(){
+    if(!completedPlan()||manualMode||staleContext||HTAXTools.unfinished(state)||state.recheck?.repairing)return;
+    pauseBatch();sessionStorage.removeItem(AUTO);
+    $('recheckSource').value='plan';
+    await startRecheck('plan');
+  }`,
+      'assistant.js startCompletedPlanCheck() uses completedPlan()'
+    );
+
+    out = replaceOnce(
+      out,
+      `    const n=state.rows.findIndex((r,i)=>i>state.index&&!r.done&&!r.held);
+    if(n<0)return msg('No later pending assessment.');`,
+      `    const n=state.rows.findIndex((r,i)=>i>state.index&&!r.done&&!r.held);
+    if(n<0){
+      if(completedPlan()&&!manualMode&&!staleContext&&!HTAXTools.unfinished(state)&&!state.recheck?.repairing){
+        msg('Tax Entry complete! Starting automatic Recheck…');
+        return startCompletedPlanCheck();
+      }
+      return msg('No later pending assessment.');
+    }`,
+      'assistant.js nextDirect() auto-starts Recheck when plan is complete'
     );
 
     out = replaceOnce(
@@ -1501,6 +1537,38 @@ export function applyPatch(cleanName: string, rawText: string): string {
         }
       };
     }
+    const rBox=$('recheckSkipSummary');
+    if(rBox){
+      const rShow=s.total>0&&s.skipped.length>0;
+      rBox.classList.toggle('hide',!rShow);
+      if(rShow){
+        $('recheckSkipTitle').textContent='Skipped / Already Entered Summary';
+        $('recheckSkipCount').textContent=s.alreadyEntered>0
+          ?s.alreadyEntered+' already entered'+(s.skipped.length>s.alreadyEntered?' · '+s.skipped.length+' total':'')
+          :s.skipped.length+' skipped';
+        $('recheckSkipStats').textContent=parts.join(' • ');
+        const rReasons=$('recheckSkipReasons');
+        rReasons.replaceChildren();
+        rReasons.classList.toggle('hide',!s.reasonGroups.length);
+        for(const g of s.reasonGroups){
+          const line=document.createElement('div');
+          line.textContent=g.reason+' — '+g.count+' '+(g.count===1?'assessment':'assessments');
+          rReasons.appendChild(line);
+        }
+        const rList=$('recheckSkipList');
+        rList.replaceChildren();
+        rList.classList.toggle('hide',!s.skipped.length);
+        for(const row of s.skipped){
+          const item=document.createElement('div');
+          item.className='ev-summary-item';
+          const head=document.createElement('strong');
+          head.textContent='Asmt '+row.asmt+(row.receipt?' (Rcpt '+row.receipt+')':'')+': ';
+          item.appendChild(head);
+          item.appendChild(document.createTextNode(row.heldReason||'Skipped / Held on portal'));
+          rList.appendChild(item);
+        }
+      }
+    }
   }
   function summaryCompletionText(){
     const s=entrySummaryData();
@@ -1539,7 +1607,12 @@ export function applyPatch(cleanName: string, rawText: string): string {
       pauseBatch();await persist();refresh();
       const s=entrySummaryData();
       const summaryLine=summaryCompletionText();
-      notifySmart(s.remaining>0?'Tax Entry Paused · '+(state.gpName||'GP'):'Tax Entry Completed · '+(state.gpName||'GP'),summaryLine);
+      notifySmart(s.remaining>0?'Tax Entry Paused · '+(state.gpName||'GP'):'Tax Entry Completed · '+(state.gpName||'GP'),summaryLine+(completedPlan()?' Starting Recheck…':''));
+      if(completedPlan()&&!manualMode&&!staleContext&&!HTAXTools.unfinished(state)&&!state.recheck?.repairing){
+        msg('Tax Entry completed! '+summaryLine+' Starting automatic Recheck…');
+        await startCompletedPlanCheck();
+        return true;
+      }
       msg((s.remaining>0?'End of queue reached ('+s.remaining+' earlier remaining). ':'Completed! ')+summaryLine+(s.skipped.length?' See summary reasons above or click Copy summary / Export CSV.':''));
       $('entrySummaryBox')?.scrollIntoView({block:'nearest'});
       return true;
@@ -1568,11 +1641,14 @@ export function applyPatch(cleanName: string, rawText: string): string {
       return msg(held?'Held for verification. No later pending assessment.':'Recorded. No later pending assessment.');`,
       `      const s=entrySummaryData();
       const summaryLine=summaryCompletionText();
-      notifySmart('Tax Entry Completed · '+(state.gpName||'GP'),summaryLine);
-      if(recordedPlan())return startCompletedPlanCheck();
+      notifySmart('Tax Entry Completed · '+(state.gpName||'GP'),summaryLine+(completedPlan()?' Starting Recheck…':''));
+      if(completedPlan()&&!manualMode&&!staleContext&&!HTAXTools.unfinished(state)&&!state.recheck?.repairing){
+        msg('Tax Entry completed! '+summaryLine+' Starting automatic Recheck…');
+        return startCompletedPlanCheck();
+      }
       $('entrySummaryBox')?.scrollIntoView({block:'nearest'});
       return msg('Completed! '+summaryLine+(s.skipped.length?' See skipped reasons above or click Export entry progress.':''));`,
-      'assistant.js finishAndAdvance final summary message'
+      'assistant.js finishAndAdvance auto-starts Recheck on completedPlan()'
     );
 
     out = replaceOnce(
@@ -1910,7 +1986,7 @@ chrome.tabs.onRemoved?.addListener(tabId=>{
       'background.js faster 450ms TICK broadcast & tabs.onRemoved cleanup'
     );
   } else if (cleanName === 'manifest.json') {
-    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.61",`, 'manifest.json version');
+    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.62",`, 'manifest.json version');
     out = replaceOnce(
       out,
       `  "permissions": [
@@ -2318,7 +2394,7 @@ function describe(data){
     out = replaceOnce(
       out,
       `<span class="version">v1.16.7</span>`,
-      `<span class="version">v1.16.61</span>`,
+      `<span class="version">v1.16.62</span>`,
       'management.html version'
     );
   }
