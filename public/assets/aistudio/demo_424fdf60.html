@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-Vedhika | Tax Entry Demo</title><link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header><div class="header-inner"><img src="ev-logo-v2.svg" alt="" width="46" height="46"><div><strong>E-Vedhika</strong><span>HTAX Assistant · Training</span></div><span class="tag">DEMO MODE</span></div></header>
+<main>
+  <div class="intro"><div><h1>Tax Entry Demo</h1><p>Excel upload నుంచి Save &amp; Next వరకు practice చేయండి.</p></div><button id="reset" class="quiet" type="button">↻ Restart demo</button></div>
+  <div class="notice"><strong>Practice only</strong> · Sample GP, sample receipts and simulated amounts. No portal login or official collection updates.</div>
+  <div class="layout">
+    <aside class="panel">
+      <h2>1. Upload demo Excel</h2>
+      <a class="download" href="Demo_Tax_Entry.xlsx" download="Demo_Tax_Entry.xlsx">↓ Download sample Excel (.xlsx)</a>
+      <button class="green" id="pick" type="button">↑ Excel ఫైల్ ఎంచుకోండి</button>
+      <input hidden id="file" type="file" accept=".xlsx,.xls,.csv,.tsv,.txt">
+      <button id="sample" class="quiet" type="button">Use built-in sample</button>
+      <p class="muted">Download the Excel sample and upload it here, or use the built-in sample. Only DEMO IDs are accepted.</p>
+      <div id="preview" hidden>
+        <h3 id="fileName"></h3><p class="muted" id="rowCount"></p>
+        <table><thead><tr><th>Asmt No (A)</th><th>Receipt No (B)</th></tr></thead><tbody id="sampleRows"></tbody></table>
+        <button id="load" class="primary" type="button">Load Plan → Tax Entry</button>
+        <button id="cancel" class="quiet" type="button">Cancel preview</button>
+      </div>
+      <p id="uploadStatus" role="status" class="muted"></p>
+      <hr>
+      <h2>Entry progress</h2>
+      <div class="progress-caption"><span id="count">0 / 0 recorded</span><b id="percent">0%</b></div>
+      <progress id="progress" value="0" max="1"></progress>
+      <div class="metrics"><div><span>Recorded</span><strong id="done">0</strong></div><div><span>Remaining</span><strong id="remaining">0</strong></div></div>
+      <div class="queue" id="queue" aria-label="Sample assessment progress"></div>
+    </aside>
+    <section class="panel main-panel">
+      <div class="section-head"><div><h2>2. Tax Entry</h2><p class="muted">Sample GP • Financial Year 2026–27</p></div><span class="tag pale">TRAINING</span></div>
+      <div id="empty"><h3>Load the sample plan to begin</h3><p>After loading, start the assessment to practice the entry flow.</p></div>
+      <div id="entry" hidden>
+        <div class="pair"><div><span>Assessment No</span><strong id="asmt">—</strong></div><div><span>Receipt No</span><strong id="receipt">—</strong></div></div>
+        <button id="open" class="primary" type="button">Start / Open assessment</button>
+        <div id="mockForm" hidden>
+          <h3>Assessee Details</h3><p id="owner" class="muted"></p>
+          <h3>Due Details</h3>
+          <label for="due">Financial year</label>
+          <select id="due"><option value="">Select due year</option><option value="current">01/04/2026 – 31/03/2027 (Current)</option><option value="advance">01/04/2027 – 31/03/2028 (Advance)</option></select>
+          <div class="form-grid">
+            <label>Bill Collector<select id="collector"><option value="">Select Bill Collector</option><option value="DEMO">Demo Collector</option></select></label>
+            <label>Book No<input id="book" readonly></label>
+            <label>Receipt No<input id="receiptInput" readonly></label>
+            <label>Date of Collection<input id="date" type="date"></label>
+            <label>Payment Type<input value="Full Payment" readonly></label>
+            <label>Amount Rs<input id="amount" readonly></label>
+          </div>
+          <label class="verify"><input id="verified" type="checkbox"><span>I reviewed the <b>sample</b> assessment, receipt and amount.</span></label>
+          <button id="save" class="primary" type="button">Simulate Save &amp; Next</button>
+        </div>
+      </div>
+      <div id="complete" hidden><h2>✓ Demo completed</h2><p>All sample entries were simulated successfully. No payments were recorded in the official portal.</p><button id="again" class="primary" type="button">Practice again</button></div>
+      <p id="status" class="status" role="status"></p>
+    </section>
+  </div>
+  <footer>Demo data stays in this page and is cleared on reload. For actual payments use the normal Tax Entry option.</footer>
+</main>
+<script src="import.js"></script><script src="audit.js"></script><script src="demo.js"></script>
+</body>
+</html>

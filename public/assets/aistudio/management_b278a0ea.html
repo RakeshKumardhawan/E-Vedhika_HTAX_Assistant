@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-Vedhika | HTAX Management</title><link rel="stylesheet" href="management.css"></head>
+<body>
+<header><div class="header-inner"><img src="ev-logo-v2.svg" alt="" width="45" height="45"><div><strong>E-Vedhika</strong><span>HTAX Management Assistant</span></div><span class="version">v1.16.7</span></div></header>
+<main>
+<div class="overview"><div><h1>Management</h1><p id="gp">Loading active GP…</p></div><button id="refresh" class="secondary">↻ Refresh data</button></div>
+<div class="summary"><div><span>Entry plan</span><strong id="planTotal">—</strong></div><div><span>Locally recorded</span><strong id="doneTotal">—</strong></div><div><span>Register rows</span><strong id="regTotal">—</strong></div><div><span>Saved GP workspaces</span><strong id="archiveTotal">—</strong></div></div>
+<nav aria-label="Management tools"><button id="tabBook" class="selected">Receipt Book</button><button id="tabValidation">Excel Validation</button><button id="tabBackup">Backup &amp; Restore</button></nav>
+<p id="notice" role="status" hidden></p>
+<section id="bookPanel" class="panel">
+<div><h2>Receipt Book Manager</h2><p class="muted">Compare the actual issued book range with the currently uploaded Collection Register and local entry plan.</p></div>
+<div class="fields"><label>Book No<input id="book" inputmode="numeric" placeholder="e.g. 1813"></label><label>First issued receipt<input id="first" inputmode="numeric" placeholder="e.g. 181201"></label><label>Last issued receipt<input id="last" inputmode="numeric" placeholder="e.g. 181300"></label></div>
+<p class="source" id="source">Upload an official register using the normal Home Excel button.</p>
+<button id="scan" class="primary">Check receipt book</button>
+<p class="caution">A missing number in the register does not prove a receipt is unused. Verify the physical receipt, actual payment and any pending approval. No receipt is assigned or submitted here.</p>
+<div id="bookResults" hidden>
+<div id="bookMetrics" class="summary detail-summary"></div><p id="bookWarning" class="muted"></p>
+<div class="toolbar"><label>Filter<select id="receiptFilter"><option value="all">All receipts</option><option value="recorded">In register</option><option value="duplicate">Conflict / duplicate</option><option value="localRecorded">Locally recorded</option><option value="held">Held</option><option value="assigned">Assigned in plan</option><option value="gap">Missing within sequence</option><option value="notListed">After latest receipt</option><option value="unverified">Unverified</option></select></label><button id="downloadBook" class="secondary">↓ Export CSV</button></div>
+<div class="table-wrap"><table><thead><tr><th>Receipt No</th><th>Status</th><th>Register Asmt</th><th>Plan Asmt</th></tr></thead><tbody id="bookRows"></tbody></table></div>
+<div class="pager"><button id="bookPrev">Previous</button><span id="bookPage"></span><button id="bookNext">Next</button></div>
+</div>
+</section>
+<section id="validationPanel" class="panel" hidden>
+<div><h2>Smart Excel Validation</h2><p class="muted">Upload a separate file to inspect it without replacing your entry plan or register.</p></div>
+<div class="fields"><label>File type<select id="type"><option value="auto">Auto detect</option><option value="plan">Tax Entry Plan</option><option value="register">Collection Register</option></select></label><label>Book No for context (optional)<input id="validationBook" inputmode="numeric" placeholder="Active book"></label></div>
+<button id="pick" class="green">↑ Excel ఫైల్ ఎంచుకోండి</button><input id="file" type="file" accept=".xls,.xlsx,.csv,.tsv,.txt" hidden><p id="fileName" class="muted"></p>
+<label>Or paste Excel rows<textarea id="paste" rows="4" placeholder="Asmt No&#9;Receipt No"></textarea></label><button id="validate" class="primary">Validate pasted rows</button>
+<div id="validationResults" hidden><div class="summary detail-summary" id="validationMetrics"></div><p id="validationNote" class="source"></p><div class="toolbar"><label>Filter<select id="issueFilter"><option value="all">All issues</option><option value="Error">Errors</option><option value="Warning">Warnings</option><option value="Review">Review</option></select></label><button id="downloadIssues" class="secondary">↓ Export issues CSV</button></div>
+<div class="table-wrap"><table><thead><tr><th>File row</th><th>Severity</th><th>Finding</th></tr></thead><tbody id="issueRows"></tbody></table></div><div class="pager"><button id="issuePrev">Previous</button><span id="issuePage"></span><button id="issueNext">Next</button></div></div>
+</section>
+<section id="backupPanel" class="panel" hidden>
+<div><h2>Backup &amp; Restore</h2><p class="muted">Export the active GP, saved GP workspaces, entry progress, uploaded register, settings and available audit history. All processing is local.</p></div>
+<div class="backup-grid"><article><h3>Export backup</h3><p>Save a JSON file before changing GP, reinstalling Chrome or moving to another PC.</p><button id="backup" class="primary">↓ Download backup JSON</button></article><article><h3>Restore backup</h3><p>Choose a backup and inspect the records before replacing local data.</p><button id="restorePick" class="secondary">↑ Choose backup JSON</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></article></div>
+<p class="caution">Backups may contain assessment and receipt data. Store them securely. Restore never submits payments; recheck history is retained as stopped or completed. A pending Save or running/paused recheck must be resolved before restore.</p>
+<div id="backupPreview" class="source" hidden><h3 id="backupName"></h3><p id="backupDetails"></p><div class="toolbar"><button id="restore" class="danger">Restore local data</button><button id="cancelRestore" class="secondary">Cancel</button></div></div>
+</section>
+<footer>Local assistant records are separate from official ePanchayat collections. Confirm the active portal GP before continuing Tax Entry.</footer>
+</main><script src="import.js"></script><script src="audit.js"></script><script src="management.js"></script><script src="management-ui.js"></script></body></html>

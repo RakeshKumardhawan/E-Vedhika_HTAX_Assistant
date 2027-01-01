@@ -1,0 +1,69 @@
+:root{color-scheme:light;--ink:#17324c;--muted:#63788d;--line:#dbe6f1;--blue:#1760a9; font:13px/1.5 "Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8fc;color:var(--ink)}
+header{display:flex;gap:11px;align-items:center;background:linear-gradient(120deg,#133c62,#195b94);color:#fff;padding:17px 16px}
+.logo{display:block;width:42px;height:42px;object-fit:contain;border-radius:50%;flex:none}
+h1{font-size:16px;margin:0;line-height:1.25}header p{font-size:11px;margin:2px 0 0;color:#d6e9fa}
+main{display:grid;gap:11px;padding:14px}
+section{border:1px solid var(--line);border-radius:13px;background:#fff;padding:13px;min-width:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+#percent{font-weight:700;color:#1760a9;font-variant-numeric:tabular-nums}
+.track{height:7px;border-radius:99px;background:#e3ebf3;overflow:hidden;margin:10px 0 5px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#2876c5,#1c9e98);border-radius:99px;transition:none}
+p{margin:0}.muted{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.pair,.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+label{display:block;color:var(--muted);font-size:11px;line-height:1.4}
+.pair strong{display:block;font-size:23px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stats strong{display:block;font-size:20px;line-height:1.35;font-variant-numeric:tabular-nums}
+#paid{color:#16745d}#pending{color:#aa6a18}#review{color:#a43232}
+.last{min-height:118px}.last strong{display:block;margin:5px 0;color:#255b87;overflow-wrap:anywhere}
+.last p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.actions{display:flex;gap:8px}
+button{width:100%;min-height:38px;font:600 12px "Segoe UI",Arial,sans-serif;border:1px solid var(--line);border-radius:9px;background:white;color:#24537e;cursor:pointer}
+button:first-child{color:#b23e35;border-color:#e7cac7;background:#fff6f5}
+button:disabled{color:#8a9caf;background:#eaf0f6;border-color:#dbe4ee;cursor:default}
+button:focus-visible{outline:2px solid #2b79cc;outline-offset:2px}
+.foot{font-size:11px;color:var(--muted);padding:2px 3px}
+[hidden]{display:none!important}
+header .brand{flex:1;min-width:0}
+header button{width:auto;flex:none;padding:0 9px;min-height:32px;background:#ffffff19!important;color:white!important;border-color:#ffffff38!important}
+main{gap:8px;padding:10px}
+section{padding:10px 11px;border-radius:11px}
+.pair,.stats{gap:8px 12px}
+.pair strong{font-size:22px}
+.stats strong{font-size:19px}
+.last{min-height:0}
+.actions button{min-height:34px}
+#pause{background:#e9f3fd;color:#16598c;border-color:#bed8ed}
+#stop{background:#fff6f5;color:#b23e35;border-color:#e7cac7}
+#pause:disabled,#stop:disabled{color:#8a9caf;background:#eaf0f6;border-color:#dbe4ee}
+.audit-card{display:grid;gap:8px}
+.audit-numbers{padding:0}
+#matched{color:#16745d}#mismatch{color:#a43232}
+#book{color:var(--muted);font-size:11px;font-weight:500}
+#monitorHome button{margin-top:12px}
+
+.header-actions{display:flex;align-items:center;gap:5px;flex:none}
+header #resetAll{background:#a72e36!important;border-color:#f0b5b9!important;color:white!important}
+header #resetAll:disabled{opacity:.55;cursor:default}
+.reset-notice{margin:8px 10px 0;padding:8px 10px;border-radius:8px;background:#eaf6ef;color:#206139;font-size:11px;line-height:1.5}
+.reset-notice.error{background:#fff0f0;color:#a12f35}
+
+#monitorHome button{margin:0;text-align:left;padding:13px;font-size:13px}
+#monitorHome button::after{content:"›";float:right}
+#monitorHome #entryLink{background:#175993;color:white}
+#monitorHome .stats{margin-top:12px}
+#homeNote{color:#395b77;font-size:12px}
+#homeGP{overflow-wrap:anywhere}
+
+#uploadArea{padding:10px 10px 0}
+#uploadArea #pickExcel{background:#09674f;color:white;border:0;min-height:46px;font-size:15px}
+#uploadNote:not(:empty){padding:8px 4px;overflow-wrap:anywhere}
+
+#demoLink{margin-top:7px;background:#fff9eb;color:#805719;border-color:#e8d4a8;min-height:38px;font-size:13px}
+
+#managementLink{margin-top:7px;background:#edf6fd;color:#24537e;border-color:#c5d9ed;font-size:13px}
+
+.assistant-actions{display:flex;gap:7px;margin-bottom:8px}
+#openAssistant{background:#185b9a;color:#fff;border-color:#185b9a;flex:1;font-size:13px}
+#hideAssistant{flex:0 0 auto;width:auto;padding:0 12px;background:#f0f5fa;color:#42627f;border-color:#cdddea}

@@ -1,0 +1,6 @@
+{
+  "name": "E-Vedhika HTAX Patch Studio",
+  "description": "Download and inspect the patched E-Vedhika HTAX Assistant v1.16.58 Chrome Extension package with GitHub Releases auto-update notifier.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

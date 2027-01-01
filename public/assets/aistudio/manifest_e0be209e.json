@@ -1,0 +1,93 @@
+{
+  "manifest_version": 3,
+  "name": "E-Vedhika HTAX Assistant",
+  "version": "1.16.51",
+  "description": "Local collection-entry queue for authorized HTAX users.",
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "notifications",
+    "webNavigation"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://epanchayat.telangana.gov.in/htax/HTAX/*"
+      ],
+      "js": [
+        "confirm-bypass.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://epanchayat.telangana.gov.in/*"
+      ],
+      "js": [
+        "enhancements.js",
+        "collector-sync.js",
+        "book-capture.js",
+        "gp-observer.js",
+        "book-observer.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://epanchayat.telangana.gov.in/htax/HTAX/*",
+        "https://epanchayat.telangana.gov.in/htax/ViewPrisMastersAction.do"
+      ],
+      "js": [
+        "import.js",
+        "audit.js",
+        "management.js",
+        "enhancements.js",
+        "collector-sync.js",
+        "verified-batch.js",
+        "entry-settings.js",
+        "approval-search.js",
+        "approval-results.js",
+        "remittance-search.js",
+        "remittance-results.js",
+        "approval-return.js",
+        "due-list-capture.js",
+        "due-list-observer.js",
+        "arrear-delete-automation.js",
+        "assistant.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "monitor.html"
+  },
+  "action": {
+    "default_title": "E-Vedhika HTAX Assistant — click to open or hide",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Open or hide E-Vedhika Assistant"
+    }
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  }
+}

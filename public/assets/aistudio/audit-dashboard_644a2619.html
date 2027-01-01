@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-Vedhika | Advanced Audit</title><link rel="stylesheet" href="management.css"></head><body>
+<header><div class="header-inner"><img src="ev-logo-v2.svg" alt="" width="45" height="45"><div><strong>E-Vedhika</strong><span>Collection Audit</span></div></div></header>
+<main><div class="overview"><div><h1>Advanced Collection Audit</h1><p>Compare the saved plan, uploaded official register and local history.</p></div><button id="refresh" class="secondary">Refresh</button></div>
+<section class="panel"><div class="fields"><label>GP workspace<select id="gp"></select></label><label>Filter<select id="filter"><option value="all">All results</option><option value="verified">Exact pair + amount matched</option><option value="pair">Exact pair, amount unknown</option><option value="review">Needs review</option></select></label><label>Search<input id="search" placeholder="Assessment or receipt"></label></div>
+<p id="source" class="source"></p>
+<div id="metrics" class="summary"></div>
+<p class="caution">Register is an uploaded snapshot. Confirm its GP and date. A matching pair does not establish receipt validity or physical payment on its own. Missing register rows never authorize another Save.</p>
+<button id="export" class="primary">Export audit CSV</button>
+<div class="table-wrap"><table><thead><tr><th>Assessment</th><th>Receipt</th><th>Book</th><th>Expected amount</th><th>Register amount</th><th>Result</th><th>Portal recheck</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table></div><div class="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+</section></main><script src="audit.js"></script><script src="enhancements.js"></script><script src="audit-dashboard.js"></script></body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>E-Vedhika Recheck Monitor</title><link rel="stylesheet" href="monitor.css"></head>
+<body>
+<header><img class="logo" src="ev-logo-v2.svg" alt="" aria-hidden="true"><div class="brand"><h1>E-Vedhika</h1><p id="monitorGP">Recheck &amp; Verify</p></div><div class="header-actions"><button id="back" title="Return to Assistant Home">‹ Back</button><button id="resetAll" title="Permanently clear all assistant data">Reset</button></div></header>
+<p id="resetNotice" class="reset-notice" role="status" hidden></p>
+<div id="uploadArea"><div class="assistant-actions"><button id="openAssistant">Open Assistant</button><button id="hideAssistant">Hide</button></div><button id="pickExcel">↑ Excel ఫైల్ ఎంచుకోండి</button><input hidden type="file" id="sideFile" accept=".xls,.xlsx,.csv,.tsv,.txt"><button id="managementLink">▤ HTAX Management</button><button id="demoLink">▷ Tax Entry Demo</button><p id="uploadNote" role="status"></p></div>
+<main id="monitorMain">
+  <section class="status-card">
+    <div class="line"><strong id="mode">Waiting for recheck</strong><span id="percent">0%</span></div>
+    <div class="track" role="progressbar" aria-label="Recheck progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+    <p class="muted"><span id="count">0 / 0</span> checked</p>
+  </section>
+  <div class="actions"><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button></div>
+  <section class="pair"><div><label>Assessment No</label><strong id="asmt">—</strong></div><div><label id="receiptLabel">Planned Receipt No</label><strong id="receipt">—</strong></div></section>
+  <section class="stats"><div><label>Remitted / no dues</label><strong id="paid">0</strong></div><div><label>Pending approval</label><strong id="pending">0</strong></div><div><label>Needs review</label><strong id="review">0</strong></div><div><label>Remaining</label><strong id="remaining">0</strong></div></section>
+  <section class="last" aria-live="polite"><label>Latest portal result</label><strong id="lastStatus">Not started</strong><p id="lastNote">Start Recheck from the portal assistant.</p></section>
+  <section class="audit-card"><div class="line"><strong>Register exact match</strong><span id="book">—</span></div><div class="stats audit-numbers"><div><label>Matched</label><strong id="matched">—</strong></div><div><label>Review</label><strong id="mismatch">—</strong></div></div><p class="muted" id="auditNote">Upload a separate register and entry plan to compare.</p><button id="exportAudit" disabled>Export matching report</button></section>
+  <div class="actions"><button id="reviewPortal" hidden>Open portal review</button><button id="export" disabled>Export portal report</button></div>
+  <p id="notice" class="muted" role="status"></p>
+  <p class="foot">Read-only. A portal paid status alone does not prove the exact receipt.</p>
+</main>
+<main id="monitorHome" hidden>
+<section><div class="line"><h1>Home</h1><strong id="homeGP"></strong></div>
+<div class="stats"><div><label>Entry plan</label><strong id="planCount"></strong></div><div><label>Register receipts</label><strong id="regCount"></strong></div></div></section>
+<button id="entryLink">Tax Entry</button><button id="resumeLink">Resume saved Tax Entry</button><button id="verifyLink">Recheck &amp; Verify</button>
+<button id="importLink">Paste list / File settings</button><button id="gpLink">New GP / Switch GP</button>
+<button id="returnMonitor">Open Recheck Monitor</button>
+<p role="status" id="homeNote"></p></main>
+<script src="import.js"></script><script src="audit.js"></script><script src="monitor.js"></script>
+</body>
+</html>
