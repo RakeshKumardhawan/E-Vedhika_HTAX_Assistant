@@ -8,13 +8,13 @@ export interface ExtensionFileEntry {
   functionsChanged?: string[];
 }
 
-export const EXTENSION_VERSION = '1.16.62';
+export const EXTENSION_VERSION = '1.16.63';
 export const GITHUB_RELEASE_ASSET_NAME = 'E-Vedhika_HTAX_Assistant.zip';
 export const DEFAULT_GITHUB_OWNER = 'RakeshKumardhawan';
-export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant.';
+export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant';
 
 export function sanitizeGitHubSlug(value: string): string {
-  return value.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+  return value.trim().replace(/[^a-zA-Z0-9._-]/g, '').replace(/\.+$/, '');
 }
 
 export function buildUpdateConfigJson(owner: string, repo: string): string {
@@ -38,7 +38,7 @@ export function buildVersionJson(owner: string, repo: string): string {
   return JSON.stringify(
     {
       version: EXTENSION_VERSION,
-      notes: 'Auto-starts Recheck after Tax Entry completes even when some assessments were already entered or held (Remaining: 0), keeps skipped counts and exact reasons visible on the Recheck panel, and makes Recorded -> Next launch Recheck on completed plans.',
+      notes: 'Fixed GitHub repo trailing-dot bug in default config, background update checker, and Update-E-Vedhika.bat so in-extension update alerts and 1-click Windows updater always reach RakeshKumardhawan/E-Vedhika_HTAX_Assistant releases.',
       releaseUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest`,
       zipUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest/download/${GITHUB_RELEASE_ASSET_NAME}`,
     },
@@ -64,14 +64,16 @@ export function buildUpdaterBat(): string {
     '   $cfgPath = Join-Path $dir \'update-config.json\'; ^',
     '   if (-not (Test-Path $cfgPath)) { throw \'update-config.json not found in this folder.\' } ^',
     '   $cfg = Get-Content $cfgPath -Raw | ConvertFrom-Json; ^',
-    '   if (-not $cfg.owner -or $cfg.owner -eq \'YOUR_GITHUB_USERNAME\' -or -not $cfg.repo) { ^',
+    '   $cfgOwner = ($cfg.owner -replace \'\\.+$\', \'\').Trim(); ^',
+    '   $cfgRepo = ($cfg.repo -replace \'\\.+$\', \'\').Trim(); ^',
+    '   if (-not $cfgOwner -or $cfgOwner -eq \'YOUR_GITHUB_USERNAME\' -or -not $cfgRepo) { ^',
     '     throw \'Please set your GitHub username and repo in update-config.json (or download pre-configured ZIP from Patch Studio).\' ^',
     '   } ^',
     '   $manPath = Join-Path $dir \'manifest.json\'; ^',
     '   $curVer = if (Test-Path $manPath) { (Get-Content $manPath -Raw | ConvertFrom-Json).version } else { \'0.0.0\' }; ^',
     '   $headers = @{ \'User-Agent\' = \'E-Vedhika-Updater\'; \'Accept\' = \'application/vnd.github+json\' }; ^',
-    '   Write-Host (\'Checking GitHub: \' + $cfg.owner + \'/\' + $cfg.repo + \' (current v\' + $curVer + \')...\'); ^',
-    '   $rel = Invoke-RestMethod -Uri (\'https://api.github.com/repos/\' + $cfg.owner + \'/\' + $cfg.repo + \'/releases/latest\') -Headers $headers; ^',
+    '   Write-Host (\'Checking GitHub: \' + $cfgOwner + \'/\' + $cfgRepo + \' (current v\' + $curVer + \')...\'); ^',
+    '   $rel = Invoke-RestMethod -Uri (\'https://api.github.com/repos/\' + $cfgOwner + \'/\' + $cfgRepo + \'/releases/latest\') -Headers $headers; ^',
     '   $newVer = ($rel.tag_name -replace \'^v\', \'\').Trim(); ^',
     '   if (-not $newVer) { throw \'No valid version tag found on latest GitHub Release.\' } ^',
     '   if ([version]$newVer -le [version]$curVer) { ^',
@@ -154,7 +156,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     kind: 'json',
     patched: true,
     summary:
-      'Added host_permissions for api.github.com / raw.githubusercontent.com, removed sidePanel, bumped version to 1.16.62, and deduplicated content_scripts[2].',
+      'Added host_permissions for api.github.com / raw.githubusercontent.com, removed sidePanel, bumped version to 1.16.63, and deduplicated content_scripts[2].',
     functionsChanged: ['version', 'host_permissions', 'permissions', 'side_panel removed', 'content_scripts[2].js'],
   },
   {
@@ -229,7 +231,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: '/assets/aistudio/management_b278a0ea.html',
     kind: 'html',
     patched: true,
-    summary: 'Updated visible header version badge to v1.16.62.',
+    summary: 'Updated visible header version badge to v1.16.63.',
     functionsChanged: ['Header version label'],
   },
   {
@@ -326,7 +328,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: null,
     kind: 'json',
     patched: true,
-    summary: 'Metadata manifest for v1.16.62 GitHub Release downloads.',
+    summary: 'Metadata manifest for v1.16.63 GitHub Release downloads.',
     functionsChanged: ['Generated release metadata'],
   },
   {
@@ -1897,8 +1899,8 @@ configureToolbar();`,
       };
       const cfgResp=await fetch(chrome.runtime.getURL('update-config.json'));
       const cfg=await cfgResp.json();
-      const owner=String(cfg?.owner||'').trim().replace(/[^a-zA-Z0-9._-]/g,'');
-      const repo=String(cfg?.repo||'').trim().replace(/[^a-zA-Z0-9._-]/g,'');
+      const owner=String(cfg?.owner||'').trim().replace(/[^a-zA-Z0-9._-]/g,'').replace(/\\.+$/,'');
+      const repo=String(cfg?.repo||'').trim().replace(/[^a-zA-Z0-9._-]/g,'').replace(/\\.+$/,'');
       if(!owner||owner==='YOUR_GITHUB_USERNAME'||!repo)return {ok:true,configured:false,currentVersion:curVer,hasUpdate:false};
       const cacheKey='evUpdateCheckV1';
       if(!message.force){
@@ -1986,7 +1988,7 @@ chrome.tabs.onRemoved?.addListener(tabId=>{
       'background.js faster 450ms TICK broadcast & tabs.onRemoved cleanup'
     );
   } else if (cleanName === 'manifest.json') {
-    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.62",`, 'manifest.json version');
+    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.63",`, 'manifest.json version');
     out = replaceOnce(
       out,
       `  "permissions": [
@@ -2394,7 +2396,7 @@ function describe(data){
     out = replaceOnce(
       out,
       `<span class="version">v1.16.7</span>`,
-      `<span class="version">v1.16.62</span>`,
+      `<span class="version">v1.16.63</span>`,
       'management.html version'
     );
   }
