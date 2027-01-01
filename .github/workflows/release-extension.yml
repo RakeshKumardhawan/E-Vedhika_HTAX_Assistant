@@ -1,0 +1,51 @@
+name: Release E-Vedhika Extension
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Build extension ZIP package
+        id: build
+        run: npm run build:extension
+
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.build.outputs.tag }}
+          VERSION: ${{ steps.build.outputs.version }}
+          ASSET: ${{ steps.build.outputs.asset }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist-extension/$ASSET" "dist-extension/version.json" --clobber
+          else
+            gh release create "$TAG" "dist-extension/$ASSET" "dist-extension/version.json" \
+              --title "E-Vedhika HTAX Assistant $TAG" \
+              --notes "Automated release $TAG built from push to ${{ github.ref_name }}. Users can click Download ZIP or run Update-E-Vedhika.bat and reload in chrome://extensions." \
+              --latest
+          fi

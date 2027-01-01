@@ -10,6 +10,8 @@ import {
   Search,
 } from 'lucide-react';
 import {
+  DEFAULT_GITHUB_OWNER,
+  DEFAULT_GITHUB_REPO,
   EV_LOGO_SVG,
   EXTENSION_FILES,
   EXTENSION_VERSION,
@@ -53,17 +55,19 @@ export default function App() {
   const [ghOwner, setGhOwner] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(GH_STORAGE_KEY) || '{}');
-      return typeof saved.owner === 'string' ? saved.owner : '';
+      return typeof saved.owner === 'string' && saved.owner.trim() ? saved.owner : DEFAULT_GITHUB_OWNER;
     } catch {
-      return '';
+      return DEFAULT_GITHUB_OWNER;
     }
   });
   const [ghRepo, setGhRepo] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(GH_STORAGE_KEY) || '{}');
-      return typeof saved.repo === 'string' ? saved.repo : 'e-vedhika-htax-assistant';
+      return typeof saved.repo === 'string' && saved.repo.trim() && saved.repo !== 'e-vedhika-htax-assistant'
+        ? saved.repo
+        : DEFAULT_GITHUB_REPO;
     } catch {
-      return 'e-vedhika-htax-assistant';
+      return DEFAULT_GITHUB_REPO;
     }
   });
 
@@ -193,10 +197,11 @@ export default function App() {
   const totalBytes = useMemo(() => displayFiles.reduce((sum, f) => sum + f.byteLength, 0), [displayFiles]);
   const patchErrors = useMemo(() => displayFiles.filter((f) => f.patchError), [displayFiles]);
 
-  const cleanGhOwner = sanitizeGitHubSlug(ghOwner);
-  const cleanGhRepo = sanitizeGitHubSlug(ghRepo) || 'e-vedhika-htax-assistant';
+  const cleanGhOwner = sanitizeGitHubSlug(ghOwner) || DEFAULT_GITHUB_OWNER;
+  const cleanGhRepo = sanitizeGitHubSlug(ghRepo) || DEFAULT_GITHUB_REPO;
   const ghConfigured = !!cleanGhOwner && cleanGhOwner !== 'YOUR_GITHUB_USERNAME';
-  const previewReleaseUrl = `https://github.com/${cleanGhOwner || 'YOUR_GITHUB_USERNAME'}/${cleanGhRepo}/releases/latest`;
+  const previewReleaseUrl = `https://github.com/${cleanGhOwner}/${cleanGhRepo}/releases/latest`;
+  const newReleaseUrl = `https://github.com/${cleanGhOwner}/${cleanGhRepo}/releases/new?tag=v${EXTENSION_VERSION}&title=E-Vedhika+HTAX+Assistant+v${EXTENSION_VERSION}`;
 
   async function handleDownloadZip(customName?: string) {
     if (zipBusy || loading || !displayFiles.length) return;
@@ -682,6 +687,15 @@ export default function App() {
                 <Download className="h-4 w-4" />
                 Download Update-E-Vedhika.bat
               </button>
+              <a
+                href={newReleaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+              >
+                <Github className="h-4 w-4" />
+                Open GitHub New Release ↗
+              </a>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3 pt-2">

@@ -10,14 +10,16 @@ export interface ExtensionFileEntry {
 
 export const EXTENSION_VERSION = '1.16.58';
 export const GITHUB_RELEASE_ASSET_NAME = 'E-Vedhika_HTAX_Assistant.zip';
+export const DEFAULT_GITHUB_OWNER = 'RakeshKumardhawan';
+export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant';
 
 export function sanitizeGitHubSlug(value: string): string {
   return value.trim().replace(/[^a-zA-Z0-9._-]/g, '');
 }
 
 export function buildUpdateConfigJson(owner: string, repo: string): string {
-  const cleanOwner = sanitizeGitHubSlug(owner) || 'YOUR_GITHUB_USERNAME';
-  const cleanRepo = sanitizeGitHubSlug(repo) || 'e-vedhika-htax-assistant';
+  const cleanOwner = sanitizeGitHubSlug(owner) || DEFAULT_GITHUB_OWNER;
+  const cleanRepo = sanitizeGitHubSlug(repo) || DEFAULT_GITHUB_REPO;
   return JSON.stringify(
     {
       owner: cleanOwner,
@@ -31,8 +33,8 @@ export function buildUpdateConfigJson(owner: string, repo: string): string {
 }
 
 export function buildVersionJson(owner: string, repo: string): string {
-  const cleanOwner = sanitizeGitHubSlug(owner) || 'YOUR_GITHUB_USERNAME';
-  const cleanRepo = sanitizeGitHubSlug(repo) || 'e-vedhika-htax-assistant';
+  const cleanOwner = sanitizeGitHubSlug(owner) || DEFAULT_GITHUB_OWNER;
+  const cleanRepo = sanitizeGitHubSlug(repo) || DEFAULT_GITHUB_REPO;
   return JSON.stringify(
     {
       version: EXTENSION_VERSION,
