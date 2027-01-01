@@ -8,7 +8,7 @@ export interface ExtensionFileEntry {
   functionsChanged?: string[];
 }
 
-export const EXTENSION_VERSION = '1.16.59';
+export const EXTENSION_VERSION = '1.16.60';
 export const GITHUB_RELEASE_ASSET_NAME = 'E-Vedhika_HTAX_Assistant.zip';
 export const DEFAULT_GITHUB_OWNER = 'RakeshKumardhawan';
 export const DEFAULT_GITHUB_REPO = 'E-Vedhika_HTAX_Assistant.';
@@ -38,7 +38,7 @@ export function buildVersionJson(owner: string, repo: string): string {
   return JSON.stringify(
     {
       version: EXTENSION_VERSION,
-      notes: 'True background execution (unthrottled EV_WAIT timer, background Continuous Auto-Save, focus-safe Tab walk) and automatic Amount Rs fill from Grand Total on Full Payment.',
+      notes: 'Auto-skips already-entered assessments (Current Remitted / next-year advance only, No dues, Approval/Unremitted pending) without stopping the queue, and shows exact count + reasons in the end summary and CSV export.',
       releaseUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest`,
       zipUrl: `https://github.com/${cleanOwner}/${cleanRepo}/releases/latest/download/${GITHUB_RELEASE_ASSET_NAME}`,
     },
@@ -121,8 +121,10 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     kind: 'js',
     patched: true,
     summary:
-      'True background execution (unthrottled EV_WAIT timer, background Continuous Auto-Save, focus-safe Tab walk), auto-fills blank Amount Rs from portal Grand Total on Full Payment, GitHub update banner, background-tab Recheck repair, and direct Recheck -> Approval -> Remittance.',
+      'Auto-skips already-entered assessments (Current Remitted / next-year advance only, No dues, pending approval/remittance) with exact count & reason summary card and CSV Reason export, plus true background execution, Grand Total Amount Rs fill, GitHub update banner, background-tab Recheck repair, and direct Recheck -> Approval -> Remittance.',
     functionsChanged: [
+      'detectAlreadyEnteredOnForm() & skipAlreadyEnteredAndAdvance()',
+      'renderEntrySummary() & #entrySummaryBox + CSV Reason column',
       'wait() via EV_WAIT & inBg() focus-safe Tab walk',
       'ensureFullPaymentAmount() & readPortalGrandTotal()',
       'boostBackgroundTab() & startBgKeepAlive() Continuous Auto-Save',
@@ -227,7 +229,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: '/assets/aistudio/management_b278a0ea.html',
     kind: 'html',
     patched: true,
-    summary: 'Updated visible header version badge to v1.16.59.',
+    summary: 'Updated visible header version badge to v1.16.60.',
     functionsChanged: ['Header version label'],
   },
   {
@@ -316,7 +318,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
     assetUrl: null,
     kind: 'json',
     patched: true,
-    summary: 'Metadata manifest for v1.16.59 GitHub Release downloads.',
+    summary: 'Metadata manifest for v1.16.60 GitHub Release downloads.',
     functionsChanged: ['Generated release metadata'],
   },
   {
@@ -1278,6 +1280,251 @@ export function applyPatch(cleanName: string, rawText: string): string {
   setTimeout(()=>{checkGitHubUpdate(false).catch(()=>{});},2500);`,
       'assistant.js checkGitHubUpdate() helper and listeners'
     );
+
+    out = replaceOnce(
+      out,
+      `  .ev-update-actions button { background:#fff;color:#1e3a8a;border:1px solid #bfdbfe; }`,
+      `  .ev-update-actions button { background:#fff;color:#1e3a8a;border:1px solid #bfdbfe; }
+  .ev-summary-box { display:grid;gap:6px;padding:10px 11px;border-radius:10px;border:1px solid #f59e0b;background:#fffbeb;color:#78350f; }
+  .ev-summary-box.done-clean { border-color:#10b981;background:#ecfdf5;color:#065f46; }
+  .ev-summary-head { display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700; }
+  .ev-summary-count { font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;white-space:nowrap; }
+  .ev-summary-box.done-clean .ev-summary-count { background:#d1fae5;color:#065f46;border-color:#6ee7b7; }
+  .ev-summary-stats { font-size:11px;line-height:1.4;color:inherit; }
+  .ev-summary-list { display:grid;gap:4px;max-height:140px;overflow:auto;padding-top:4px;border-top:1px dashed rgba(146,64,14,.3); }
+  .ev-summary-item { font-size:10.5px;line-height:1.35;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.78);border:1px solid rgba(245,158,11,.25);color:#451a03; }
+  .ev-summary-item strong { color:#7c2d12; }`,
+      'assistant.js entry summary box CSS'
+    );
+
+    out = replaceOnce(
+      out,
+      `  <button id="export">Export entry progress</button><button id="returnRecheck" class="hide">Return to Recheck without Save</button>`,
+      `  <div id="entrySummaryBox" class="ev-summary-box hide" role="status"><div class="ev-summary-head"><span id="entrySummaryTitle">Run Summary</span><span id="entrySummaryCount" class="ev-summary-count">0 skipped</span></div><div id="entrySummaryStats" class="ev-summary-stats"></div><div id="entrySummaryList" class="ev-summary-list hide"></div></div>
+  <button id="export">Export entry progress</button><button id="returnRecheck" class="hide">Return to Recheck without Save</button>`,
+      'assistant.js entry summary box HTML'
+    );
+
+    out = replaceOnce(
+      out,
+      `      :\`Entry \${index+1}/\${state.rows.length} • Recorded: \${count} • Held: \${held} • Remaining: \${state.rows.length-count-held}\${r.done?' • Saved':r.held?' • Held':''}\`;`,
+      `      :\`Entry \${index+1}/\${state.rows.length} • Recorded: \${count} • Skipped/Held: \${held} • Remaining: \${state.rows.length-count-held}\${r.done?' • Saved':r.held?(r.heldKind==='already_entered'?' • Already Entered':' • Skipped/Held'):''}\`;`,
+      'assistant.js displayRow skipped/held label'
+    );
+
+    out = replaceOnce(
+      out,
+      `    if(!state.settings?.date)$('prefs').open=true;renderRegisterImport();renderAudit();renderRecheck();setView(screen);if(batchRunning())buttons();`,
+      `    if(!state.settings?.date)$('prefs').open=true;renderEntrySummary();renderRegisterImport();renderAudit();renderRecheck();setView(screen);if(batchRunning())buttons();`,
+      'assistant.js refresh calls renderEntrySummary'
+    );
+
+    out = replaceOnce(
+      out,
+      `  async function finishAndAdvance(held=false){
+    const r=current(),wasBatch=!!state.pendingSave?.batchId;
+    if(recheckMode||!r||r.done||HTAXTools.unfinished(state)&&!state.recheck?.repairing)return msg('No current pending assessment.',true);
+    if(wasBatch&&(state.pendingSave.batchId!==state.verifiedBatch?.id||state.pendingSave.asmt!==r.asmt||state.pendingSave.receipt!==r.receipt||EVExtras.rupees(state.pendingSave.amount)!==EVExtras.rupees(r.expectedAmount))){pauseBatch();return msg('Batch result identifiers differ. Verify the official register.',true);}
+    if(state.pendingSave&&(held||state.pendingSave.token!==sessionStorage.getItem(PENDING)))return msg('Pending Save needs exact verification. Use Recover interrupted Save.',true);
+    if(held){if(!portalPending())return msg('No matching pending message.',true);r.held=true;}`,
+      `  function readDueOptionTexts(){
+    const lists=[...document.querySelectorAll('select')].filter(selectControl).map(el=>
+      [...el.options].map(o=>o.textContent.replace(/\\s+/g,' ').trim()).filter(o=>o&&!/^Period\\s*from\\b/i.test(o))
+    ).filter(opts=>opts.some(o=>/\\d{2}[\\/.−-]\\d{2}[\\/.−-]\\d{4}/.test(o)));
+    return lists.length===1?lists[0]:[];
+  }
+  function detectAlreadyEnteredOnForm(){
+    if(!same())return null;
+    const year=ReceiptAudit.fiscalYear();
+    const label=ReceiptAudit.fiscalLabel(year);
+    const nextLabel=ReceiptAudit.fiscalLabel(year+1);
+    const dueOpts=readDueOptionTexts();
+    const bodyText=String(document.body?.innerText||'').replace(/\\s+/g,' ').trim();
+    const cls=ReceiptAudit.classifyStatus(bodyText,dueOpts,year);
+    if(/Current\\s+Remitted$/i.test(cls.status)){
+      return {kind:'already_entered',status:cls.status,reason:'Already entered ('+label+' Current Remitted; only '+nextLabel+' advance available)'};
+    }
+    if(cls.status==='No dues / paid message'){
+      return {kind:'already_entered',status:cls.status,reason:'Already paid / No dues outstanding on portal'};
+    }
+    if(cls.status==='Approval/remittance pending'){
+      return {kind:'pending',status:cls.status,reason:'Already entered — Approval / Unremitted Collection Pending'};
+    }
+    if(/Assessee\\s+Details/i.test(bodyText)&&/\\bCurrent\\s+Remitted\\b/i.test(bodyText)&&!/\\b(?:not paid|unpaid|not remitted)\\b/i.test(bodyText)){
+      const advOnlyOpts=dueOpts.filter(o=>/\\d{2}[\\/.−-]\\d{2}[\\/.−-]\\d{4}/.test(o));
+      const noCurYear=advOnlyOpts.length>0&&advOnlyOpts.every(o=>/\\(\\s*(?:advonly|adv|advance|advance only)\\s*\\)\\s*$/i.test(o)&&!ReceiptAudit.periodMatches(o,year));
+      if(noCurYear){
+        return {kind:'already_entered',status:label+' Current Remitted',reason:'Already entered ('+label+' Current Remitted; only '+nextLabel+' advance available)'};
+      }
+    }
+    return null;
+  }
+  function entrySummaryData(){
+    const rows=state.rows||[];
+    const recorded=rows.filter(x=>x.done).length;
+    const skipped=rows.filter(x=>x.held&&!x.done);
+    const alreadyEntered=skipped.filter(x=>x.heldKind==='already_entered').length;
+    const pendingHeld=skipped.filter(x=>x.heldKind==='pending').length;
+    const remaining=rows.length-recorded-skipped.length;
+    const finished=rows.length>0&&remaining===0;
+    return {total:rows.length,recorded,skipped,alreadyEntered,pendingHeld,remaining,finished};
+  }
+  function renderEntrySummary(){
+    const box=$('entrySummaryBox');if(!box)return;
+    const s=entrySummaryData();
+    const show=s.total>0&&(s.finished||s.skipped.length>0);
+    box.classList.toggle('hide',!show);
+    if(!show)return;
+    box.classList.toggle('done-clean',s.finished&&s.skipped.length===0);
+    $('entrySummaryTitle').textContent=s.finished?'Final Entry Summary':'Skipped / Already Entered';
+    $('entrySummaryCount').textContent=s.skipped.length+(s.skipped.length===1?' skipped':' skipped');
+    const parts=['Recorded: '+s.recorded+'/'+s.total,'Already entered / skipped: '+s.skipped.length];
+    if(s.pendingHeld>0)parts.push('Approval pending: '+s.pendingHeld);
+    if(!s.finished)parts.push('Remaining: '+s.remaining);
+    $('entrySummaryStats').textContent=parts.join(' • ');
+    const list=$('entrySummaryList');
+    list.replaceChildren();
+    list.classList.toggle('hide',!s.skipped.length);
+    for(const row of s.skipped){
+      const item=document.createElement('div');
+      item.className='ev-summary-item';
+      const head=document.createElement('strong');
+      head.textContent='Asmt '+row.asmt+(row.receipt?' (Rcpt '+row.receipt+')':'')+': ';
+      item.appendChild(head);
+      item.appendChild(document.createTextNode(row.heldReason||'Skipped / Held on portal'));
+      list.appendChild(item);
+    }
+  }
+  function summaryCompletionText(){
+    const s=entrySummaryData();
+    const totPaise=(state.activity||[]).filter(a=>state.rows.some(x=>x.done&&x.asmt===a.asmt&&x.receipt===a.receipt)).reduce((acc,a)=>acc+(EVExtras.rupees(a.amount)||0),0);
+    const amtPart=totPaise>0?' · Total ₹'+(totPaise/100).toLocaleString('en-IN',{minimumFractionDigits:2}):'';
+    return 'Recorded: '+s.recorded+'/'+s.total+', Already entered/skipped: '+s.skipped.length+amtPart+'.';
+  }
+  async function skipAlreadyEnteredAndAdvance(reason,kind='already_entered'){
+    const r=current();
+    if(recheckMode||!r||r.done||state.pendingSave)return false;
+    evAutoFailKey='';
+    r.held=true;
+    r.heldKind=kind;
+    r.heldReason=reason;
+    r.heldAt=Date.now();
+    const repair=state.recheck;
+    if(repair?.repairing&&repair.index===state.index){
+      delete repair.results[repair.index];
+      repair.repairing=false;repair.running=true;
+      if(bgRepairActive()){
+        await persist();
+        sessionStorage.removeItem(BG_REPAIR_KEY);
+        await chrome.runtime.sendMessage({type:'EV_REPAIR_TAB_DONE',token:repair.token,index:repair.index,asmt:r.asmt}).catch(()=>{});
+        return true;
+      }
+      recheckMode=true;setView('verify');sessionStorage.setItem(RECHECK,repair.token);
+      await persist();
+      await recheckNavigate(true);
+      return true;
+    }
+    const next=state.rows.findIndex((x,i)=>i>state.index&&!x.done&&!x.held);
+    if(next<0){
+      pauseBatch();await persist();refresh();
+      const s=entrySummaryData();
+      const summaryLine=summaryCompletionText();
+      notifySmart('Tax Entry Completed · '+(state.gpName||'GP'),summaryLine);
+      msg('Completed! '+summaryLine+(s.skipped.length?' See skipped reasons above or click Export entry progress.':''));
+      $('entrySummaryBox')?.scrollIntoView({block:'nearest'});
+      return true;
+    }
+    state.index=next;await persist();refresh();
+    msg('Asmt '+r.asmt+' skipped — '+reason+'. Opening next assessment…');
+    if(!current().receipt)return msg('Next assessment requires an authorized receipt number.');
+    await open();
+    return true;
+  }
+  async function finishAndAdvance(held=false){
+    const r=current(),wasBatch=!!state.pendingSave?.batchId;
+    if(recheckMode||!r||r.done||HTAXTools.unfinished(state)&&!state.recheck?.repairing)return msg('No current pending assessment.',true);
+    if(wasBatch&&(state.pendingSave.batchId!==state.verifiedBatch?.id||state.pendingSave.asmt!==r.asmt||state.pendingSave.receipt!==r.receipt||EVExtras.rupees(state.pendingSave.amount)!==EVExtras.rupees(r.expectedAmount))){pauseBatch();return msg('Batch result identifiers differ. Verify the official register.',true);}
+    if(state.pendingSave&&(held||state.pendingSave.token!==sessionStorage.getItem(PENDING)))return msg('Pending Save needs exact verification. Use Recover interrupted Save.',true);
+    if(held){if(!portalPending())return msg('No matching pending message.',true);r.held=true;r.heldKind=r.heldKind||'pending';r.heldReason=r.heldReason||'Already entered — Approval / Unremitted Collection Pending';r.heldAt=r.heldAt||Date.now();} `,
+      'assistant.js already-entered detection, skip helper, summary card & held reason'
+    );
+
+    out = replaceOnce(
+      out,
+      `      const recCount=state.rows.filter(x=>x.done).length,heldCount=state.rows.filter(x=>x.held&&!x.done).length;
+      const totPaise=(state.activity||[]).filter(a=>state.rows.some(x=>x.done&&x.asmt===a.asmt&&x.receipt===a.receipt)).reduce((s,a)=>s+(EVExtras.rupees(a.amount)||0),0);
+      notifySmart('Tax Entry Completed · '+(state.gpName||'GP'),recCount+' recorded, '+heldCount+' held'+(totPaise>0?' · Total ₹'+(totPaise/100).toLocaleString('en-IN',{minimumFractionDigits:2}):'')+'.');
+      if(recordedPlan())return startCompletedPlanCheck();
+      return msg(held?'Held for verification. No later pending assessment.':'Recorded. No later pending assessment.');`,
+      `      const s=entrySummaryData();
+      const summaryLine=summaryCompletionText();
+      notifySmart('Tax Entry Completed · '+(state.gpName||'GP'),summaryLine);
+      if(recordedPlan())return startCompletedPlanCheck();
+      $('entrySummaryBox')?.scrollIntoView({block:'nearest'});
+      return msg('Completed! '+summaryLine+(s.skipped.length?' See skipped reasons above or click Export entry progress.':''));`,
+      'assistant.js finishAndAdvance final summary message'
+    );
+
+    out = replaceOnce(
+      out,
+      `    if(!ready()){pauseBatch();buttons();return msg('Assessment or receipt unavailable, or a prior result is unverified.',true);}
+    capturePrefs();const {collector,book,date}=state.settings;`,
+      `    if(!ready()){pauseBatch();buttons();return msg('Assessment or receipt unavailable, or a prior result is unverified.',true);}
+    if(!recheckMode&&!state.pendingSave&&!manualMode){
+      const alreadyPre=detectAlreadyEnteredOnForm();
+      if(alreadyPre&&(automatic||autoSaveMode||bgRepairActive())){
+        await skipAlreadyEnteredAndAdvance(alreadyPre.reason,alreadyPre.kind);
+        return;
+      }
+    }
+    capturePrefs();const {collector,book,date}=state.settings;`,
+      'assistant.js prepare() auto-skip already-entered before settings check'
+    );
+
+    out = replaceOnce(
+      out,
+      `      if(portalPending()){
+        pauseBatch();buttons();sessionStorage.removeItem(AUTO);msg('Approval/unremitted collection pending on portal. Use Next or Recheck & Verify.');return;
+      }`,
+      `      if(portalPending()){
+        if(!manualMode&&!staleContext&&!state.pendingSave&&(autoSaveMode||batchRunning())&&current()&&!current().done&&!current().held){
+          sessionStorage.removeItem(AUTO);
+          await skipAlreadyEnteredAndAdvance('Already entered — Approval / Unremitted Collection Pending','pending');
+          return;
+        }
+        pauseBatch();buttons();sessionStorage.removeItem(AUTO);msg('Approval/unremitted collection pending on portal. Use Next or Recheck & Verify.');return;
+      }`,
+      'assistant.js init() auto-skip portalPending in auto mode'
+    );
+
+    out = replaceOnce(
+      out,
+      `      if(same()){
+        if(!collectorCodeOnly(state.settings?.collector)||!state.settings?.book||!collectorCodeOnly(capturedGP?.collectorCode)){try{await syncCollectors(true);}catch{}}
+        if(sessionStorage.getItem(AUTO)===current()?.asmt){sessionStorage.removeItem(AUTO);await prepare();}
+        else if((autoSaveMode||bgRepairActive())&&current()&&!current().done&&!current().held){await prepare();}`,
+      `      if(same()){
+        if(!manualMode&&!staleContext&&!state.pendingSave&&(autoSaveMode||batchRunning()||bgRepairActive())&&current()&&!current().done&&!current().held){
+          let already=detectAlreadyEnteredOnForm();
+          if(!already&&document.readyState!=='complete'){await wait(300);already=detectAlreadyEnteredOnForm();}
+          if(already){
+            sessionStorage.removeItem(AUTO);
+            await skipAlreadyEnteredAndAdvance(already.reason,already.kind);
+            return;
+          }
+        }
+        if(!collectorCodeOnly(state.settings?.collector)||!state.settings?.book||!collectorCodeOnly(capturedGP?.collectorCode)){try{await syncCollectors(true);}catch{}}
+        if(sessionStorage.getItem(AUTO)===current()?.asmt){sessionStorage.removeItem(AUTO);await prepare();}
+        else if((autoSaveMode||bgRepairActive())&&current()&&!current().done&&!current().held){await prepare();}`,
+      'assistant.js init() auto-skip already-entered on same()'
+    );
+
+    out = replaceOnce(
+      out,
+      `  $('export').onclick=()=>{const lines=['Asmt No,Receipt No,Status',...state.rows.map(r=>[r.asmt,r.receipt,r.done?'Recorded':r.held?'Approval/Remittance Pending':'Remaining'].join(','))];const url=URL.createObjectURL(new Blob([lines.join('\\r\\n')],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='HTAX_Progress.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};`,
+      `  $('export').onclick=()=>{const esc=v=>{const t=String(v??'');const safe=/^[=+\\-@]/.test(t)?"'"+t:t;return '"'+safe.replace(/"/g,'""')+'"';};const s=entrySummaryData();const lines=['Asmt No,Receipt No,Status,Reason',...state.rows.map(r=>[esc(r.asmt),esc(r.receipt),esc(r.done?'Recorded':r.held?(r.heldKind==='already_entered'?'Already Entered (Skipped)':'Approval/Remittance Pending'):'Remaining'),esc(r.done?'':r.held?(r.heldReason||'Skipped / Held on portal'):'')].join(',')),'',[esc('SUMMARY'),esc('Recorded: '+s.recorded+'/'+s.total),esc('Skipped/Already Entered: '+s.skipped.length),esc('Remaining: '+s.remaining)].join(',')];const url=URL.createObjectURL(new Blob([lines.join('\\r\\n')],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='HTAX_Progress.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};`,
+      'assistant.js export CSV includes Reason & summary row'
+    );
   } else if (cleanName === 'background.js') {
     out = replaceOnce(
       out,
@@ -1551,7 +1798,7 @@ chrome.tabs.onRemoved?.addListener(tabId=>{
       'background.js faster 450ms TICK broadcast & tabs.onRemoved cleanup'
     );
   } else if (cleanName === 'manifest.json') {
-    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.59",`, 'manifest.json version');
+    out = replaceOnce(out, `"version": "1.16.51",`, `"version": "1.16.60",`, 'manifest.json version');
     out = replaceOnce(
       out,
       `  "permissions": [
@@ -1938,7 +2185,7 @@ function describe(data){
     out = replaceOnce(
       out,
       `<span class="version">v1.16.7</span>`,
-      `<span class="version">v1.16.59</span>`,
+      `<span class="version">v1.16.60</span>`,
       'management.html version'
     );
   }
